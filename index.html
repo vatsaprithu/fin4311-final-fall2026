@@ -1441,4 +1441,41 @@ function sheetLoad() {
   document.addEventListener("mouseup", () => { dragging = false; });
 })();
 
-initApplication();</script></body></html>
+// The class site closes at the beginning of Friday in El Paso, including open tabs.
+const siteClosingTime = Date.parse('2026-12-11T00:00:00-07:00');
+function closeSiteWhenDue() {
+  if (Date.now() < siteClosingTime) return false;
+  if (document.getElementById('siteClosed')) return true;
+  sessionFrozen = true;
+  clearInterval(timerId);
+  currentState = null;
+  questions = [];
+  const message = document.createElement('main');
+  message.id = 'siteClosed';
+  message.className = 'wrap';
+  const title = document.createElement('h1');
+  title.textContent = 'FIN 4311 final exam site closed';
+  const details = document.createElement('p');
+  details.textContent = 'This site closed on December 11 at midnight, El Paso time.';
+  message.append(title, details);
+  document.body.replaceChildren(message);
+  document.title = title.textContent;
+  return true;
+}
+function startAvailableSite() {
+  if (closeSiteWhenDue()) return;
+  initApplication();
+  window.setTimeout(closeSiteWhenDue, Math.min(2147483647, siteClosingTime - Date.now()));
+  window.addEventListener('pageshow', closeSiteWhenDue);
+  window.addEventListener('focus', closeSiteWhenDue);
+  document.addEventListener('visibilitychange', closeSiteWhenDue);
+  for (const type of ['click', 'keydown', 'beforeinput', 'submit']) {
+    window.addEventListener(type, event => {
+      if (!closeSiteWhenDue()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+}
+startAvailableSite();
+</script></body></html>

@@ -1,0 +1,49 @@
+name: Publish FIN4311 exam during its availability window
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Start shortly before 07:00 UTC on Dec 11 and wait for El Paso midnight.
+    # Retry after the cutoff if the scheduler or deployment was delayed.
+    - cron: '47 6 11 12 *'
+    - cron: '7,27 7 11 12 *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: fin4311-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    environment: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select public files using the server clock
+        env:
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '2026-12-11 07:00:00 UTC' +%s)
+          now=$(date -u +%s)
+          if [[ "$TRIGGER" == schedule && "$now" -lt "$cutoff" ]]; then
+            wait_seconds=$((cutoff - now))
+            if ((wait_seconds > 1200)); then exit 1; fi
+            sleep "$wait_seconds"
+          fi
+          mkdir site
+          if (( $(date -u +%s) < cutoff )); then
+            cp -- .nojekyll index.html FIN4311_Final_Exam.seb FIN4311_Final_SetupCheck.seb site/
+            echo "Published the three student resources."
+          else
+            printf '%s\n' '<!doctype html><title>Site closed</title><h1>Exam site closed</h1>' > site/404.html
+            echo "Closed release contains only a 404 page."
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+
